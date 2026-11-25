@@ -11,10 +11,15 @@
   },
   "dependencies": {
     "@react-native/new-app-screen": "0.88.1",
+    "@react-native-community/cli": "latest",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-ble-manager": "^13.0.0",
-    "react-native-safe-area-context": "^5.5.2"
+    "react-native-chart-kit": "^7.0.4",
+    "react-native-nitro-modules": "^0.37.2",
+    "react-native-nitro-sqlite": "^10.3.0",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-svg": "^15.16.1"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

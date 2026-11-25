@@ -2,20 +2,37 @@
   "datasets": [
     {
       "light_data": [
-        { "lux": 500, "timestamp": "2026-11-08T12:00:00Z" },
-        { "lux": 750, "timestamp": "2026-11-08T12:15:00Z" }
+        { "measure": 100, "timestamp": 1794585600 }
       ]
     },
     {
       "light_data": [
-        { "lux": 50000, "timestamp": "2026-11-08T12:00:00Z" },
-        { "lux": 60000, "timestamp": "2026-11-08T12:15:00Z" }
+        { "measure": 900, "timestamp": 1794592800 }
       ]
     },
     {
       "light_data": [
-        { "lux": 15000, "timestamp": "2026-11-08T12:00:00Z" },
-        { "lux": 25000, "timestamp": "2026-11-08T12:15:00Z" }
+        { "measure": 1020, "timestamp": 1794600000 }
+      ]
+    },
+    {
+      "light_data": [
+        { "measure": 3000, "timestamp": 1794607200 }
+      ]
+    },
+    {
+      "light_data": [
+        { "measure": 1022.2, "timestamp": 1794614400 }
+      ]
+    },
+    {
+      "light_data": [
+        { "measure": 10, "timestamp": 1794621600 }
+      ]
+    },
+    {
+      "light_data": [
+        { "measure": 1050, "timestamp": 1794628800 }
       ]
     }
   ]
