@@ -24,8 +24,12 @@ function BluetoothScanner() {
         <ConnectDevice
           onData={newOnes => {
             setReadings(old => old.concat(newOnes));
-            //load_data_into_storage(newOnes);
+            console.log("Incoming data:", newOnes);
+            console.log("Is array:", Array.isArray(newOnes));
+            console.log("Storage function:", typeof load_data_into_storage);
+            load_data_into_storage(newOnes)
            }}
+           
           onScanReady={fn => {
             startScanRef.current = fn;
           }}
@@ -45,7 +49,7 @@ function BluetoothScanner() {
         keyExtractor={(item, index) => index.toString()}
         renderItem={({ item }) => (
           <Text>
-            {item.time} — light: {item.light}
+            {item.time} — light: {item.light_data}
           </Text>
         )}
       />

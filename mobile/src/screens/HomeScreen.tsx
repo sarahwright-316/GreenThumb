@@ -14,65 +14,111 @@ import {categoryToNumber, light_category} from '../modules/data_organization/lig
 export function HomeScreen() {
 
   //data for line graph 
-  const [data, setData] = useState({
-    //start with empty data 
+ const [data, setData] = useState({
     labels: [''],
-
     datasets: [
-      {
-        data: [[]],
-      },
+        {
+            data: [] as number[],
+        },
     ],
-  });
+});
 
 useEffect(() => {
   async function loadData() {
-    await clear_light_data();
-    await load_mock_data();
+    //await clear_light_data();
     const result = await query_data_for_home();
+
+    console.log("Data returned for graph:", result);
+    //clear_light_data()
 
 
     //create graph data
-    if (result) {
+//     if (result) {
+//     const entries = Object.entries(result);
+
+//     const graphData = {
+//       labels: entries.map(([time]) => time),
+
+//         datasets: [
+//             {
+//                 data: entries.map(([time, measurements]) => {
+//                     console.log("Time:", time);
+//                     console.log("Measurements:", measurements);
+                  
+//                     const sum = measurements.reduce(
+//                         (total, value) => total + value, 0
+//                     );
+//                     console.log("sum:", sum)
+
+//                     const average = sum / measurements.length;
+
+//                     const category = light_category(average);
+
+//                     return categoryToNumber(category);
+//                 }),
+//             },
+//               //add a transparent data set to force correct y axis labels 
+//             {
+//               data: [3],
+//               color: () => 'transparent',
+//               strokeWidth: 0,
+//               withDots: false,
+//             },
+
+//         ],
+//     };
+//     console.log("graphdata:", graphData)
+//     setData(graphData);
+//     }
+//   }
+
+if (result) {
     const entries = Object.entries(result);
 
-    const graphData = {
-      labels: entries.map(([time]) => time),
+    const labels: string[] = [];
+    const values: number[] = [];
 
+    entries.forEach(([time, measurements]) => {
+      console.log("in graph stuff: ", time, measurements)
+        measurements.forEach(value => {
+            labels.push(time);
+
+            const category = light_category(value);
+            values.push(categoryToNumber(category));
+        });
+    });
+
+    const graphData = {
+        labels: labels,
         datasets: [
             {
-                data: entries.map(([time, measurements]) => {
-                    console.log("Time:", time);
-                    console.log("Measurements:", measurements);
-                  
-                    const sum = measurements.reduce(
-                        (total, value) => total + value, 0
-                    );
-                    console.log("sum:", sum)
-
-                    const average = sum / measurements.length;
-
-                    const category = light_category(average);
-
-                    return categoryToNumber(category);
-                }),
+                data: values,
+                strokeWidth: 0,
+                withDots: true,
             },
-              //add a transparent data set to force correct y axis labels 
             {
-              data: [3],
-              color: () => 'transparent',
-              strokeWidth: 0,
-              withDots: false,
+                data: [3],
+                color: () => 'transparent',
+                strokeWidth: 0,
+                withDots: false,
             },
-
         ],
     };
-    console.log("graphdata:", graphData)
-    setData(graphData);
-    }
-  }
 
-  loadData();
+    console.log("Graph data:", graphData);
+    setData(graphData);
+}
+  }
+loadData();
+
+// Refresh the graph every 5 seconds
+const interval = setInterval(() => {
+    loadData();
+}, 5000);
+
+// Stop refreshing when leaving the home screen
+return () => clearInterval(interval);
+
 }, []);
 
 

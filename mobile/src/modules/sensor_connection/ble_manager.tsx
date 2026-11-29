@@ -8,8 +8,17 @@ import {
   FlatList,
 } from 'react-native';
 
+import {
+    register_sensor,
+    query_registered_sensors
+} from '../../storage/local_data_storage/greenThumbDataBase';
+
+//perip id: 8e0f1652-a080-93d1-8dac-3a0d19b195be
+//services uuid: ffe0
+//characteristics id: ffe1
+
 //sets shape of Light Reading 
-export type Reading = { time: string; light: number };
+export type Reading = { light_data: number; time: number };
 
 // The home screen passes in onData, which gets called with new readings
 //Also starts scans
@@ -17,10 +26,17 @@ type Props = {
   onData?: (readings: Reading[]) => void;
   onScanReady?: (startScan: () => void) => void;
   onNoDevicesFound?: (noDevices: boolean) => void;
+
 };
 
 //Make onData
 const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
+
+// Devices currently connected
+const connectedDevices = useRef<Set<string>>(new Set());
+
+// Devices currently attempting to connect
+const connectingDevices = useRef<Set<string>>(new Set());
   //Set isScanning to T or F
   const [isScanning, setScanning] = useState(false);
 
@@ -60,33 +76,6 @@ const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
 
   }, []);
 
-//   useEffect(() => {
-//   // Listen for changes to the iPhone's Bluetooth state
-//   const subscription = BleManager.onDidUpdateState(({state}) => {
-//     console.log('Bluetooth state:', state);
-
-//     // Only scan once Bluetooth is powered on
-//     if (state === 'on') {
-//       startScanning();
-//     }
-//   });
-
-//   // Initialize the Bluetooth manager
-//   BleManager.start({showAlert: false})
-//     .then(() => {
-//       console.log('Bluetooth initialized');
-
-//       // Ask the manager to report its current state
-//       BleManager.checkState();
-//     })
-//     .catch(error => {
-//       console.error('Bluetooth initialization error:', error);
-//     });
-
-//   // Clean up the listener
-//   return () => subscription.remove();
-// }, []);
-
 
   //Register event listener 
   useEffect(() => {
@@ -105,7 +94,11 @@ const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
     });
 
     //remove listener when scan is finished 
-    return () => stopListener.remove();
+    return () => {
+      stopListener.remove();
+      console.log("Bluetooth listener is being removed");
+    }
+  
   }, []);
 
   // Receives the data, turns each text line into a reading, and hands it up
@@ -139,15 +132,16 @@ const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
 
           // Print the received Bluetooth data to the console for testing
           console.log('Bluetooth data received:', data);
+          console.log('data received in ble manager:',  data.light_data, data.raw_time)
 
           // Create and return a Reading object
           return {
 
             // Get the current date and time in UTC as a string
-            time: new Date().toISOString(),
+            time: data.raw_time,
 
             // Extract the light_data value from the Arduino's JSON object
-            light: data.light_data,
+            light_data: data.light_data,
           };
         });
 
@@ -181,22 +175,23 @@ const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
       });
   };
 
-//   const startScanning = async () => {
-//   try {
-//     console.log('Attempting Bluetooth scan');
+  // Listen for devices disconnecting
+  useEffect(() => {
 
-//     await BleManager.scan({
-//       serviceUUIDs: [],
-//       seconds: 8,
-//       allowDuplicates: false,
-//     });
+      const listener = BleManager.onDisconnectPeripheral(
+          ({ peripheral }) => {
 
-//     console.log('Scan started');
-//     setScanning(true);
-//   } catch (error) {
-//     console.error('Scan error:', error);
-//   }
-// };
+              // Remove the disconnected device from connected devices
+              connectedDevices.current.delete(peripheral);
+
+              console.log("Device disconnected:", peripheral);
+          }
+      );
+
+      // Remove listener when component unmounts
+      return () => listener.remove();
+
+  }, []);
 
   useEffect(() => {
     onScanReady?.(startScanning);
@@ -205,9 +200,9 @@ const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
   //Retreive prevously found devices and filter out devices without usable names
   const handleGetConnectedDevices = () => {
     BleManager.getDiscoveredPeripherals()
-      .then(result => {
+      .then(async result => {
 
-        // Filter out devices without usable names
+        // Filter out devices without unusable names
         const allDevices = result.filter(
           item =>
             item != null &&
@@ -219,6 +214,34 @@ const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
         // Update the device list
         setDevices(allDevices);
 
+//         // Look for the GreenThumb Bluetooth device
+//         const greenThumb = allDevices.find(
+//             device => device.name === 'GreenThumb'
+//         );
+
+// Automatically connect if GreenThumb is found
+// if (greenThumb) {
+//     console.log('GreenThumb found! Connecting automatically...');
+//     connect(greenThumb);
+// }
+        // Retrieve previously registered sensors from SQLite
+        const registeredSensors = await query_registered_sensors();
+
+        // Loop through all discovered Bluetooth devices
+        for (const device of allDevices) {
+
+            // Check whether this device is registered
+            const isRegistered = registeredSensors.some(
+                sensor => sensor.sensor_id === device.id
+            );
+
+            // Automatically connect to registered sensors
+            if (isRegistered) {
+                console.log("Automatically connecting to:", device.name);
+
+                await connect(device);
+            }
+        }
         // Tell BluetoothScanner whether devices were found
         if (allDevices.length === 0) {
           console.log('No Devices Found');
@@ -235,28 +258,80 @@ const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
 
   // Connect to the device and start receiving its data
   const connect = async (device: any) => {
+
+        // Prevent connecting to the same device twice
+    if (
+        connectedDevices.current.has(device.id) ||
+        connectingDevices.current.has(device.id)
+    ) {
+        return;
+    }
+
+    // Mark this device as currently connecting
+    connectingDevices.current.add(device.id);
+
     try {
 
       //Connect to desired device
       await BleManager.connect(device.id);
-
+      
       //Discover the device's services
-      await BleManager.retrieveServices(device.id);
+      const services = await BleManager.retrieveServices(device.id);
 
       //enable notifications for specific characteristics
       await BleManager.startNotification(device.id, 'FFE0', 'FFE1');
       console.log('Connected and listening');
-    } catch (error) {
-      console.error(error);
+
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    const message = timestamp.toString() + '\n';
+
+    const bytes = Array.from(message).map(char => char.charCodeAt(0));
+
+    await BleManager.writeWithoutResponse(
+        device.id,
+        'FFE0',
+        'FFE1',
+        bytes
+    );
+
+console.log('DATA SENT TO ARD');
+// Remember this sensor for future connections
+await register_sensor(device.id, device.name);
+// Mark the device as successfully connected
+connectedDevices.current.add(device.id);
+
+    console.log('Device Name:', device.name);
+    console.log('Peripheral ID:', device.id); // Base64-encoded unique ID
+    console.log(JSON.stringify(services, null, 2));
+    console.log("device chars: ", device.characteristics)
+    } 
+    catch (error) {
+        console.error(error);
+    } finally {
+        // This device is no longer attempting to connect
+        connectingDevices.current.delete(device.id);
     }
+
+
+
+    //Send current date time stamp to microcontroller module
+    //perip id: 8e0f1652-a080-93d1-8dac-3a0d19b195be
+    //services uuid: ffe0
+    //characteristics id: ffe1
+    
   };
+
 
   const renderItem = ({ item }: any) => {
     return (
       <View style={styles.bleCard}>
         <Text style={styles.bleTxt}>{item.name}</Text>
-        <TouchableOpacity style={styles.button} onPress={() => connect(item)}>
-          <Text style={styles.bntTxt}>Connect</Text>
+        <TouchableOpacity
+            style={styles.button}
+            onPress={() => connect(item)}
+        >
+            <Text style={styles.bntTxt}>Connect</Text>
         </TouchableOpacity>
       </View>
     );

@@ -7,13 +7,14 @@ let db: ReturnType<typeof open> | undefined;
 
 export function initializeDatabase() {
     console.log("1. Starting initialization");
+
     if (!db) {
         db = open({name: 'greenThumb.db'});
     }
 
     db.execute(createTable);
+    db.execute(createSensorTable);
 }
-
 //create table
 const createTable = 
 `
@@ -37,6 +38,13 @@ const selectData =
 SELECT *
 FROM light_data_table;
 `
+
+const createSensorTable = `
+CREATE TABLE IF NOT EXISTS registered_sensors (
+    sensor_id TEXT PRIMARY KEY,
+    sensor_name TEXT NOT NULL
+);
+`;
 
 //table is created in the app.tsx file
 // export async function create_light_datatable(){
@@ -75,4 +83,27 @@ export async function query_light_data(){
 export async function clear_light_data() {
   db.execute('DELETE FROM light_data_table;');
 }
+
+// Save a sensor for future automatic connections
+export async function register_sensor(id: string, name: string) {
+
+    db.execute(
+        `INSERT OR IGNORE INTO registered_sensors
+        (sensor_id, sensor_name)
+        VALUES (?, ?);`,
+        [id, name]
+    );
+}
+
+// Retrieve all previously registered sensors
+export async function query_registered_sensors() {
+
+    const result = db.execute(
+        'SELECT * FROM registered_sensors;'
+    );
+
+    return result.rows?._array ?? [];
+}
+
+
 

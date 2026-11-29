@@ -8,7 +8,10 @@ import { insert_light_data, query_light_data } from '../storage/local_data_stora
 import { to_UTC, to_unix } from './convert_time_stamp.ts'
 import ConnectDevice, { Reading } from '../modules/sensor_connection/ble_manager';
 
-
+interface Reading {
+    light_data: number;
+    time: number;
+}
 //data is requested from 'HomeScreen' screen
 function get_graph_data() {
     //data is queried, for now use mock data and display 
@@ -18,13 +21,16 @@ function get_graph_data() {
 }
 
 function prep_light_data(measure: number, timestamp: number) {
-    console.log("prep_light_data being called")
+    console.log("prep_light_data being called");
+
+    // Convert light measurement to lux
     let lux_data = convertToLux(measure);
-    let utc_stamp = to_UTC(timestamp);
-    //let category = light_category(measure);
 
-    store_data(lux_data, utc_stamp);
+    // Convert Unix timestamp to a Date object
+    let time_stamp = to_UTC(timestamp)
 
+    // Store the local timestamp
+    store_data(lux_data, time_stamp);
 }
 
 
@@ -38,10 +44,11 @@ export async function load_mock_data() {
     }
 }
 
-export async function load_data_into_storage(reading: any) {
+export async function load_data_into_storage(readings: Reading[]) {
     console.log("light data passed into central service")
-    const data = JSON.parse(reading)
-    prep_light_data(data.measure, data.timestamp)
+    for (const item of readings){
+    prep_light_data(item.light_data, item.time)
+    }
 }
 
 //data is passed from sensor_connection 
@@ -64,13 +71,9 @@ export async function query_data_for_home() {
     const grouped_data: Record<number, number[]> = {};
 
     const data = await query_light_data();
-    console.log("SQLite data:", data);
-    console.log("data: ", data)
-    console.log("he")
-    let count = 1; //sanity check 
+    console.log("SQLite query data:", data);
     for (const item of data) {
-        console.log("count: ", count);
-        count = count + 1
+  
         const light_measure = Number(item.light_measure)
         console.log("light_measure in query for home: ", light_measure)
         const timestamp = String(item.time);
