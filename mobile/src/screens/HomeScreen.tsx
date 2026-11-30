@@ -17,6 +17,8 @@ const chartWidth = Dimensions.get('window').width - 50;
 const yAxisWidth = 84; //space for the light category names
 const timeLabelWidth = 44; //space each time label needs
 
+
+
 //show the hour as a simple time, eg: 8 -> 8 AM, 14 -> 2 PM
 function formatTimeLabel(time: string) {
   const hour = Number(time);
@@ -227,6 +229,7 @@ if (result) {
     setData(graphData);
 }
   }
+// clear_light_data().then(loadData);
 loadData();
 
 // Refresh the graph every 5 seconds
