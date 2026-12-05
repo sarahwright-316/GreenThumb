@@ -1,6 +1,6 @@
 // ===== Imports =====
-import React, { useState, useRef } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native'; // CHANGED: replaced Button with TouchableOpacity (can be styled) and added StyleSheet
+import React, { useState } from 'react';
+import { View, Text, FlatList, StyleSheet } from 'react-native';
 // ConnectDevice handles Bluetooth; Reading describes one light reading
 import ConnectDevice, { Reading } from '../modules/sensor_connection/ble_manager';
 // The central service converts readings and saves them in SQLite
@@ -20,19 +20,15 @@ function BluetoothScanner() {
   // Tracks whether no devices were found
   const [noDevice, setNoDevicesFound] = useState(false);
 
-  // Holds the startScanning function from ConnectDevice
-  // (a ref, because saving the function doesn't need to redraw the screen)
-  const startScanRef = useRef<(() => void) | null>(null);
-
   // ===== Initialization =====
   // ConnectDevice starts Bluetooth and the first scan (see ble_manager.tsx).
 
   // ===== Event Listeners =====
   // Bluetooth listeners are in ble_manager.tsx. They send information here
-  // through the onData, onScanReady and onNoDevicesFound callbacks below.
+  // through the onData and onNoDevicesFound callbacks below.
 
   // ===== Scanning =====
-  // The "Try again" button below starts a scan using startScanRef.
+  // The Scan button in ble_manager.tsx starts each scan.
 
   // ===== Connection Management =====
   // ble_manager.tsx connects and disconnects each device.
@@ -62,10 +58,6 @@ function BluetoothScanner() {
             load_data_into_storage(newOnes)
            }}
            
-          // Saves the scan function so "Try again" can use it
-          onScanReady={fn => {
-            startScanRef.current = fn;
-          }}
           // Shows or hides the "no devices" message
           onNoDevicesFound={foundNone => {
             setNoDevicesFound(foundNone);
@@ -73,27 +65,15 @@ function BluetoothScanner() {
         />
       </View>
 
-      {/* Show button only when no devices are found */}
+      {/* Show message only when no devices are found */}
       {/* CHANGED: moved above the readings so it's easy to find */}
       {noDevice && (
-        // NEW: friendly card around the existing "Try again" action
         <View style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>No devices found</Text>
           <Text style={styles.emptyText}>
             Make sure your sensor is powered on and nearby, and that Bluetooth
             is turned on.
           </Text>
-          {/* CHANGED: replaced Button with TouchableOpacity so it can match the app's design */}
-          <TouchableOpacity
-            style={styles.tryAgainButton}
-            accessibilityRole="button"
-            onPress={() => {
-              setNoDevicesFound(false);
-              startScanRef.current?.();
-            }}
-          >
-            <Text style={styles.tryAgainText}>Try again</Text>
-          </TouchableOpacity>
         </View>
       )}
 
@@ -193,24 +173,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
     color: 'rgb(50, 50, 50)',
-  },
-
-  // "Try again" button
-  tryAgainButton: {
-    minHeight: 44,
-    marginTop: 16,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: '#2e7d32',
-  },
-
-  // "Try again" text
-  tryAgainText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#ffffff',
   },
 });
 

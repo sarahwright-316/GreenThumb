@@ -57,18 +57,28 @@ CREATE TABLE IF NOT EXISTS registered_sensors (
 ///not printing the right stuff???
 
 export async function create_light_datatable() {
+    if (!db) {
+        throw new Error("Database connection not initialized");
+    }
     db.execute(createTable);
+
 }
 
 //light data is inserted in the central service module
 export async function insert_light_data(light_measure: number, timestamp: string) {
     console.log("timestamp in insert: ", timestamp)
+    if (!db) {
+        throw new Error("Database connection not initialized");
+    }
     db.execute(insertData, [light_measure, timestamp]);
 }
 
 //returns all data for now, used by home screen 
 export async function query_light_data(){
     console.log("query_light_data being called");
+    if (!db) {
+        throw new Error("Database connection not initialized");
+    }
     const result = db.execute(selectData);
     console.log("result in db query: ", result);
     if (result.rows != null){
@@ -81,12 +91,17 @@ export async function query_light_data(){
 
 
 export async function clear_light_data() {
+    if (!db) {
+        throw new Error("Database connection not initialized");
+    }
   db.execute('DELETE FROM light_data_table;');
 }
 
 // Save a sensor for future automatic connections
 export async function register_sensor(id: string, name: string) {
-
+    if (!db) {
+        throw new Error("Database connection not initialized");
+    }
     db.execute(
         `INSERT OR IGNORE INTO registered_sensors
         (sensor_id, sensor_name)
@@ -97,7 +112,9 @@ export async function register_sensor(id: string, name: string) {
 
 // Retrieve all previously registered sensors
 export async function query_registered_sensors() {
-
+    if (!db) {
+        throw new Error("Database connection not initialized");
+    }
     const result = db.execute(
         'SELECT * FROM registered_sensors;'
     );

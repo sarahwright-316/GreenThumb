@@ -7,6 +7,7 @@ import { convertToLux } from './convert_to_lux'
 import { insert_light_data, query_light_data } from '../storage/local_data_storage/greenThumbDataBase'
 import { to_UTC, to_unix } from './convert_time_stamp.ts'
 import ConnectDevice, { Reading } from '../modules/sensor_connection/ble_manager';
+import mock_history_data from '../modules/sensor_communication/mock_history_data'
 
 interface Reading {
     light_data: number;
@@ -72,11 +73,18 @@ export async function query_data_for_home() {
 
     const data = await query_light_data();
     console.log("SQLite query data:", data);
+    const today = new Date().toDateString(); // eg "Thu Dec 03 2026"
     for (const item of data) {
-  
+
         const light_measure = Number(item.light_measure)
         console.log("light_measure in query for home: ", light_measure)
         const timestamp = String(item.time);
+
+        // If not today's date, continue
+        if (new Date(timestamp).toDateString() !== today) {
+            continue;
+        }
+
         const time_category = get_time_category(timestamp);
         console.log("time category: ", time_category)
         // Create an array if one doesn't exist yet
@@ -90,11 +98,65 @@ export async function query_data_for_home() {
     return grouped_data;
 }
 
-
 //data is requested from 'LightHistory' screen
-function get_history_data() {
-    //historical data is queried 
-    //data is returned to screen for display 
+//returns the readings for selected_date, averaged for each time category
+export async function query_data_for_history(selected_date: Date) {
+
+    //grouped_data eg:
+    //8: [1200],
+    //10: [5400],
+    //12: [11000],
+    //14: [9800]
+    //each time category holds the average of its readings
+
+    const grouped_data: Record<number, number[]> = {};
+
+    //for now use mock data
+    //to use stored readings, replace with: await query_light_data()
+    const data = mock_history_data;
+
+    //selected day in local time, eg: "Thu Dec 03 2026"
+    const selected_day = selected_date.toDateString();
+
+    //TEMP: track history data
+    console.log("[History] service: selected day:", selected_day);
+    console.log("[History] service: total mock readings:", data.length,
+        "from", data[0]?.time, "to", data[data.length - 1]?.time);
+    let matching_readings = 0;
+
+    for (const item of data) {
+
+        const light_measure = Number(item.light_measure)
+        const timestamp = String(item.time);
+
+        // Skip readings that are not from the selected day
+        if (new Date(timestamp).toDateString() !== selected_day) {
+            continue;
+        }
+        matching_readings++;
+
+        const time_category = get_time_category(timestamp);
+        // Create an array if one doesn't exist yet
+        if (!grouped_data[time_category]) {
+            grouped_data[time_category] = [];
+        }
+        grouped_data[time_category].push(light_measure)
+    }
+
+    // Replace each time category's readings with their average
+    for (const time_category in grouped_data) {
+        const measurements = grouped_data[time_category];
+        const sum = measurements.reduce(
+            (total, value) => total + value, 0
+        );
+        grouped_data[time_category] = [sum / measurements.length];
+    }
+
+    //TEMP: track history data
+    console.log("[History] service: mock readings matching", selected_day, ":", matching_readings);
+    console.log("[History] service: processed data (time category: [average lux]):",
+        JSON.stringify(grouped_data));
+    return grouped_data;
 }
 
 

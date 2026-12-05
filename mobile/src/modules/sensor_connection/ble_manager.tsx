@@ -23,6 +23,30 @@ import {
 //services uuid: ffe0
 //characteristics id: ffe1
 
+// How often the phone sends its time to each connected sensor (30 seconds)
+// Each time the Arduino receives the time, it sends every reading it has saved,
+// so new readings arrive while connected and saved ones arrive on reconnection
+const SEND_TIME_INTERVAL = 30000;
+
+// Send the phone's time in Unix seconds to one device, because the Arduino has no clock.
+// The Arduino uses it to timestamp its readings, then sends all of its saved readings.
+const sendTimestamp = async (deviceId: string) => {
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    // The newline tells the Arduino that the message is complete
+    const message = timestamp.toString() + '\n';
+
+    // Bluetooth sends numbers (bytes), so convert each character to its code
+    const bytes = Array.from(message).map(char => char.charCodeAt(0));
+
+    await BleManager.writeWithoutResponse(
+        deviceId,
+        'FFE0',
+        'FFE1',
+        bytes
+    );
+};
+
 // ===== Types =====
 
 //sets shape of Light Reading 
@@ -32,7 +56,6 @@ export type Reading = { light_data: number; time: number };
 //Also starts scans
 type Props = {
   onData?: (readings: Reading[]) => void;
-  onScanReady?: (startScan: () => void) => void;
   onNoDevicesFound?: (noDevices: boolean) => void;
 
 };
@@ -44,7 +67,7 @@ type DeviceStatus = 'disconnected' | 'connecting' | 'connected' | 'disconnecting
 // IMPORTANT: it must stay mounted (App.tsx hides it instead of removing it)
 // because its data listener is what keeps readings arriving on other screens.
 //Make onData
-const ConnectDevice = ({ onData, onScanReady, onNoDevicesFound }: Props) => {
+const ConnectDevice = ({ onData, onNoDevicesFound }: Props) => {
 
 // ===== State & Refs =====
 // State (useState) redraws the screen when it changes.
@@ -170,6 +193,21 @@ const connectingDevices = useRef<Set<string>>(new Set());
       console.log("Bluetooth listener is being removed");
     }
   
+  }, []);
+
+  // Every 30 seconds, send the time to each connected device
+  // so the Arduino sends its newest readings
+  useEffect(() => {
+    const timer = setInterval(() => {
+      connectedDevices.current.forEach(deviceId => {
+        sendTimestamp(deviceId).catch(error =>
+          console.log('Could not send time to', deviceId, error),
+        );
+      });
+    }, SEND_TIME_INTERVAL);
+
+    // Stop sending if this component unmounts
+    return () => clearInterval(timer);
   }, []);
 
   // Receives the data, turns each text line into a reading, and hands it up
@@ -305,11 +343,6 @@ const connectingDevices = useRef<Set<string>>(new Set());
     }
   }, [isScanning, onNoDevicesFound]);
 
-  // Give the parent screen our scan function so its "Try again" button works
-  useEffect(() => {
-    onScanReady?.(startScanning);
-  }, [onScanReady]);
-
   //Retreive prevously found devices and filter out devices without usable names
   const handleGetConnectedDevices = () => {
     BleManager.getDiscoveredPeripherals()
@@ -399,22 +432,9 @@ const connectingDevices = useRef<Set<string>>(new Set());
       await BleManager.startNotification(device.id, 'FFE0', 'FFE1');
       console.log('Connected and listening');
 
-    // Send the phone's time in Unix seconds, because the Arduino has no clock.
-    // The Arduino starts taking readings only after it receives this.
-    const timestamp = Math.floor(Date.now() / 1000);
-
-    // The newline tells the Arduino that the message is complete
-    const message = timestamp.toString() + '\n';
-
-    // Bluetooth sends numbers (bytes), so convert each character to its code
-    const bytes = Array.from(message).map(char => char.charCodeAt(0));
-
-    await BleManager.writeWithoutResponse(
-        device.id,
-        'FFE0',
-        'FFE1',
-        bytes
-    );
+    // Send the phone's time right away, so the Arduino sends the
+    // readings it saved while it was not connected
+    await sendTimestamp(device.id);
 
 console.log('DATA SENT TO ARD');
 // Remember this sensor for future connections
